@@ -3,6 +3,10 @@
 Newest first. Each update on the TV (Settings → Backup and updates → Updates) and each
 GitHub release shows the part of this list it brings.
 
+## 1.36.1
+**Changed**
+- Keep watching now ends at the right edge of the app tray, the same way it starts at its left edge, so the two line up on both sides. (With only one or two apps on the home screen, it stays wide enough for a whole card.)
+
 ## 1.36.0
 **Changed**
 - **Keep watching holds your last 10 shows**, not just 3. The row now runs to the edge of the screen and slides along as you press Right, with a soft fade at the edge so you can tell there's more. It stops at the last show instead of jumping somewhere else, and Left brings you back.
