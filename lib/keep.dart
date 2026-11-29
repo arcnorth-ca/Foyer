@@ -206,7 +206,7 @@ class _KeepWatchingRowState extends State<KeepWatchingRow> {
 
   /// Tall enough for a card with a subtitle and a progress bar; the focus glow and shadow
   /// spill over the top and bottom (only the sides are cut off).
-  static const double _height = 140;
+  static const double _height = 150;
 
   @override
   void dispose() {
