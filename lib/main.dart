@@ -2740,7 +2740,7 @@ class _HomeScreenState extends State<HomeScreen>
                       animation: Listenable.merge([kKeep, kNow]),
                       builder: (_, __) => !KeepWatchingRow.hasAny
                           ? _hero(apps)
-                          : KeepWatchingRow(onOpen: (item) => openKeepItem(item)),
+                          : KeepWatchingRow(onOpen: (item) => openKeepItem(item), width: 1920 - keepLeft),
                     ))),
       Positioned(
         left: 70,

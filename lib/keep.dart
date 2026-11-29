@@ -8,7 +8,10 @@
 // at the top left of the home screen; pick one to switch.
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'i18n.dart';
 import 'main.dart';
 import 'screens.dart';
@@ -32,7 +35,16 @@ class KeepItem {
 
   /// What "Hide this show" remembers.
   String get hideKey => '$package|${title.toLowerCase()}';
+
+  KeepItem _withImage(Uint8List? img) => KeepItem(id, package, app, title, subtitle, progress, img,
+      imageUrl: imageUrl, plex: plex, at: at, game: game);
+
+  /// Everything the card shows, to tell whether anything changed since the last look.
+  String get _sig => '$id|$package|$title|$subtitle|${progress?.toStringAsFixed(3)}|$at|$imageUrl|${image?.length}';
 }
+
+/// How many cards Keep watching holds (it scrolls past the ones that fit).
+const int kKeepMax = 10;
 
 /// The Keep watching cards, refreshed while the home screen is open.
 final ValueNotifier<List<KeepItem>> kKeep = ValueNotifier(const []);
@@ -56,7 +68,21 @@ Future<void> refreshKeepWatching({bool force = false}) async {
       .where((x) => !hiddenApps.contains(x.package) && !hiddenShows.contains(x.hideKey))
       .toList()
     ..sort((a, b) => b.at.compareTo(a.at));
-  kKeep.value = all;
+  // the same picture as last time keeps the very same bytes, so it isn't drawn again
+  final old = {for (final k in kKeep.value) k.hideKey: k};
+  final next = [
+    for (final k in all.take(kKeepMax))
+      if (old[k.hideKey]?.image case final was? when k.image != null && listEquals(was, k.image))
+        k._withImage(was)
+      else
+        k
+  ];
+  // nothing changed: leave the row alone (no redraw, no reloading pictures)
+  if (next.length == kKeep.value.length &&
+      [for (var i = 0; i < next.length; i++) next[i]._sig == kKeep.value[i]._sig].every((x) => x)) {
+    return;
+  }
+  kKeep.value = next;
 }
 
 /// The game you played last (in the past two weeks), as a "keep playing" card.
@@ -81,7 +107,7 @@ Future<List<KeepItem>> _fromPlex(Settings? s) async {
   if (s == null || s.plexUrl.isEmpty || s.plexToken.isEmpty) return const [];
   try {
     final items = await PlexApi(s.clientId)
-        .onDeck(PlexServer(s.plexName, s.plexUrl, s.plexToken))
+        .onDeck(PlexServer(s.plexName, s.plexUrl, s.plexToken), max: kKeepMax)
         .timeout(const Duration(seconds: 12));
     return [
       for (final it in items)
@@ -96,7 +122,7 @@ Future<List<KeepItem>> _fromPlex(Settings? s) async {
 Future<List<KeepItem>> _fromTv({bool skipPlex = false}) async {
   try {
     final r = await kChannel.invokeMapMethod<String, dynamic>(
-        'watchNext', {'max': 6, 'skip': skipPlex ? const [kPlexPackage] : const <String>[]});
+        'watchNext', {'max': kKeepMax, 'skip': skipPlex ? const [kPlexPackage] : const <String>[]});
     if (r?['ok'] != true) return const [];
     final out = <KeepItem>[];
     for (final x in (r?['items'] as List? ?? const [])) {
@@ -154,13 +180,82 @@ Future<void> openKeepItem(KeepItem k) async {
   } catch (_) {}
 }
 
-/// "Keep watching" and a row of cards. Shows nothing when the list is empty.
-class KeepWatchingRow extends StatelessWidget {
-  const KeepWatchingRow({super.key, required this.onOpen});
+/// "Keep watching" and a row of up to [kKeepMax] cards that scrolls sideways: the song that's
+/// playing first, then the shows, newest first. Shows nothing when there's nothing to show.
+/// Only the cards on screen (and the next one) are built, so ten cost the same as three.
+class KeepWatchingRow extends StatefulWidget {
+  const KeepWatchingRow({super.key, required this.onOpen, this.width = 1500});
   final ValueChanged<KeepItem> onOpen;
+
+  /// From the row's left edge to the right edge of the screen.
+  final double width;
 
   /// True when there's anything to show (a song playing, or a show to pick up).
   static bool get hasAny => kKeep.value.isNotEmpty || kNow.value != null;
+
+  @override
+  State<KeepWatchingRow> createState() => _KeepWatchingRowState();
+}
+
+class _KeepWatchingRowState extends State<KeepWatchingRow> {
+  final ScrollController _sc = ScrollController();
+
+  /// The soft fade at the right edge (and at the left once it has scrolled).
+  static const double _fade = 120;
+  static const double _gap = 22;
+
+  /// Tall enough for a card with a subtitle and a progress bar; the focus glow and shadow
+  /// spill over the top and bottom (only the sides are cut off).
+  static const double _height = 140;
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    super.dispose();
+  }
+
+  /// Slides the row just enough for the card that got the focus to be fully in view,
+  /// clear of the fade. The first cards never move the row.
+  void _reveal(BuildContext card) {
+    final ro = card.findRenderObject();
+    if (ro == null || !_sc.hasClients) return;
+    final vp = RenderAbstractViewport.maybeOf(ro);
+    if (vp == null) return;
+    final p = _sc.position;
+    final atStart = vp.getOffsetToReveal(ro, 0).offset;
+    final atEnd = vp.getOffsetToReveal(ro, 1).offset + _fade;
+    double? to;
+    if (p.pixels > atStart + 0.5) {
+      to = atStart > 0 ? atStart - _fade / 2 : 0;
+    } else if (p.pixels < atEnd - 0.5) {
+      to = atEnd;
+    }
+    if (to == null) return;
+    to = to.clamp(0.0, p.maxScrollExtent);
+    if ((to - p.pixels).abs() < 1) return;
+    if (SettingsScope.read(context).perfMode) {
+      _sc.jumpTo(to);
+    } else {
+      _sc.animateTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
+
+  Widget _item(Widget child, {required bool last}) => Builder(
+        builder: (ctx) => Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (f) {
+            if (f) _reveal(ctx);
+          },
+          // the last card: Right stops here, it doesn't jump somewhere else on the screen
+          onKeyEvent: last
+              ? (_, e) => e is! KeyUpEvent && e.logicalKey == LogicalKeyboardKey.arrowRight
+                  ? KeyEventResult.handled
+                  : KeyEventResult.ignored
+              : null,
+          child: Align(alignment: Alignment.centerLeft, child: child),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -169,7 +264,8 @@ class KeepWatchingRow extends StatelessWidget {
           final items = kKeep.value;
           final song = kNow.value;
           if (items.isEmpty && song == null) return const SizedBox.shrink();
-          final shown = items.take(song == null ? 3 : 2).toList();
+          final shown = items.take(kKeepMax).toList();
+          final n = shown.length + (song == null ? 0 : 1);
           return FocusTraversalGroup(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Padding(
@@ -180,19 +276,73 @@ class KeepWatchingRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         shadows: [Shadow(color: Color(0x99000000), blurRadius: 16)])),
               ),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                if (song != null) Padding(padding: const EdgeInsets.only(right: 22), child: _NowCard(song: song)),
-                for (var i = 0; i < shown.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(left: i == 0 ? 0 : 22),
-                    child: _KeepCard(
-                        item: shown[i], onOpen: () => onOpen(shown[i]), onHold: () => _hideMenu(context, shown[i])),
+              SizedBox(
+                width: widget.width,
+                height: _height,
+                child: ClipRect(
+                  clipper: const _SidesOnly(),
+                  child: AnimatedBuilder(
+                    animation: _sc,
+                    builder: (_, list) {
+                      final more = _sc.hasClients && _sc.position.hasContentDimensions && _sc.position.maxScrollExtent > 0;
+                      final scrolled = more && _sc.offset > 1;
+                      final atEnd = !more || _sc.offset >= _sc.position.maxScrollExtent - 1;
+                      if (!more) return list!;
+                      final f = _fade / widget.width;
+                      return ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (r) => LinearGradient(
+                          colors: [
+                            scrolled ? Colors.transparent : Colors.white,
+                            Colors.white,
+                            Colors.white,
+                            atEnd ? Colors.white : Colors.transparent,
+                          ],
+                          stops: [0, scrolled ? f / 2 : 0, 1 - f, 1],
+                        ).createShader(r),
+                        child: list,
+                      );
+                    },
+                    child: ListView.builder(
+                      controller: _sc,
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      // the next card is always built, so Right always has somewhere to go
+                      cacheExtent: 600,
+                      padding: const EdgeInsets.only(right: _fade),
+                      itemCount: n,
+                      itemBuilder: (ctx, i) {
+                        final last = i == n - 1;
+                        final gap = EdgeInsets.only(right: last ? 0 : _gap);
+                        if (song != null && i == 0) {
+                          return _item(Padding(padding: gap, child: _NowCard(song: song)), last: last);
+                        }
+                        final k = shown[i - (song == null ? 0 : 1)];
+                        return _item(
+                            Padding(
+                              padding: gap,
+                              child: _KeepCard(
+                                  item: k, onOpen: () => widget.onOpen(k), onHold: () => _hideMenu(context, k)),
+                            ),
+                            last: last);
+                      },
+                    ),
                   ),
-              ]),
+                ),
+              ),
             ]),
           );
         },
       );
+}
+
+/// Cuts off what has scrolled past the left or right edge, but not the glow above and below.
+class _SidesOnly extends CustomClipper<Rect> {
+  const _SidesOnly();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, -80, size.width, size.height + 80);
+  @override
+  bool shouldReclip(_SidesOnly oldClipper) => false;
 }
 
 void _hideMenu(BuildContext context, KeepItem k) {
@@ -239,7 +389,7 @@ class _KeepCard extends StatelessWidget {
                 width: 150,
                 height: 84,
                 child: item.image != null
-                    ? Image.memory(item.image!, fit: BoxFit.cover, gaplessPlayback: true)
+                    ? Image.memory(item.image!, fit: BoxFit.cover, cacheWidth: 300, gaplessPlayback: true)
                     : item.imageUrl.isNotEmpty
                     ? Image.network(item.imageUrl,
                         fit: BoxFit.cover,
@@ -496,7 +646,7 @@ class _NowCard extends StatelessWidget {
                 width: 84,
                 height: 84,
                 child: song.art != null
-                    ? Image.memory(song.art!, fit: BoxFit.cover, gaplessPlayback: true)
+                    ? Image.memory(song.art!, fit: BoxFit.cover, cacheWidth: 168, gaplessPlayback: true)
                     : ColoredBox(
                         color: Colors.white.withAlpha(30),
                         child: const Icon(Icons.music_note_rounded, size: 44, color: Colors.white70)),

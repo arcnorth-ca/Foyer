@@ -23,10 +23,29 @@ Map<String, dynamic> base(String lang, bool setupDone) => {
 
 final calls = <String>{};
 
+/// What the TV's Watch Next list gives Keep watching (none, or ten for the scrolling test).
+List<Map<String, dynamic>> shows = const [];
+
+List<Map<String, dynamic>> tenShows() => [
+      for (var i = 1; i <= 10; i++)
+        {
+          'id': i,
+          'package': 'com.netflix.ninja',
+          'app': 'Netflix',
+          'title': 'Show $i',
+          'season': '2',
+          'episode': '$i',
+          'episodeTitle': 'A rather long episode title that has to be cut off',
+          'progress': i / 10,
+          'engaged': 1795000000000 - i * 1000,
+        }
+    ];
+
 Future<void> open(WidgetTester tester, Map<String, dynamic> settings) async {
   kChannelOverride = (ch, method, args) async {
     calls.add('$ch.$method');
     if (method == 'loadSettings') return {'json': jsonEncode(settings)};
+    if (method == 'watchNext') return {'ok': true, 'items': shows};
     return null;
   };
   tester.view.physicalSize = const Size(1920, 1080);
@@ -69,6 +88,44 @@ void main() {
         kSeasonPreview.value = null;
       });
     }
+  }
+
+  for (final lang in ['en', 'fr']) {
+    testWidgets('Keep watching with ten shows scrolls to the last one ($lang)', (tester) async {
+      shows = tenShows();
+      await open(tester, base(lang, true));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Show 1'), findsOneWidget);
+      // start on the first card, then Right until the end (and a few more: it has to stop there)
+      Focus.of(tester.element(find.text('Show 1'))).requestFocus();
+      await tester.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 13; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(tester.takeException(), isNull);
+      final last = find.text('Show 10');
+      expect(last, findsOneWidget);
+      final r = tester.getRect(last);
+      expect(r.right, lessThanOrEqualTo(1920), reason: 'the last card is on screen');
+      expect(r.left, greaterThanOrEqualTo(0));
+      // the focus stayed on the last card instead of jumping somewhere else
+      final focused = FocusManager.instance.primaryFocus?.context;
+      expect(focused, isNotNull);
+      var inLast = false;
+      tester.element(last).visitAncestorElements((e) {
+        if (e == focused) inLast = true;
+        return !inLast;
+      });
+      expect(inLast, isTrue, reason: 'Right on the last card stays there');
+      // and Left goes back
+      for (var i = 0; i < 9; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(tester.getRect(find.text('Show 1')).left, greaterThanOrEqualTo(0));
+      shows = const [];
+    });
   }
 
   test('Easter', () {
