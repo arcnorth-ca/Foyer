@@ -2669,6 +2669,8 @@ class _HomeScreenState extends State<HomeScreen>
     // so the two always line up, however many apps there are
     final trayW = count * tileW + 28.0 * (count - 1) + 80;
     final keepLeft = 200.0 + max(0.0, (1620 - trayW) / 2);
+    // ...and ends at its right edge (never narrower than a whole card, for a tray of one or two apps)
+    final keepW = max(min(trayW, 1620.0), 600.0).toDouble();
     return Stack(children: [
       Positioned(
           left: 84,
@@ -2740,7 +2742,7 @@ class _HomeScreenState extends State<HomeScreen>
                       animation: Listenable.merge([kKeep, kNow]),
                       builder: (_, __) => !KeepWatchingRow.hasAny
                           ? _hero(apps)
-                          : KeepWatchingRow(onOpen: (item) => openKeepItem(item), width: 1920 - keepLeft),
+                          : KeepWatchingRow(onOpen: (item) => openKeepItem(item), width: keepW),
                     ))),
       Positioned(
         left: 70,

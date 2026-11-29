@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leclair_home/main.dart';
+import 'package:leclair_home/keep.dart';
 import 'package:leclair_home/seasons.dart';
 
 Map<String, dynamic> base(String lang, bool setupDone) => {
@@ -107,8 +108,9 @@ void main() {
       final last = find.text('Show 10');
       expect(last, findsOneWidget);
       final r = tester.getRect(last);
-      expect(r.right, lessThanOrEqualTo(1920), reason: 'the last card is on screen');
-      expect(r.left, greaterThanOrEqualTo(0));
+      final row = tester.getRect(find.descendant(of: find.byType(KeepWatchingRow), matching: find.byType(ListView)));
+      expect(r.right, lessThanOrEqualTo(row.right), reason: 'the last card is inside the row, not cut off');
+      expect(r.left, greaterThanOrEqualTo(row.left));
       // the focus stayed on the last card instead of jumping somewhere else
       final focused = FocusManager.instance.primaryFocus?.context;
       expect(focused, isNotNull);
@@ -123,7 +125,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pump(const Duration(milliseconds: 300));
       }
-      expect(tester.getRect(find.text('Show 1')).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(find.text('Show 1')).left, greaterThanOrEqualTo(row.left));
       shows = const [];
     });
   }

@@ -187,7 +187,7 @@ class KeepWatchingRow extends StatefulWidget {
   const KeepWatchingRow({super.key, required this.onOpen, this.width = 1500});
   final ValueChanged<KeepItem> onOpen;
 
-  /// From the row's left edge to the right edge of the screen.
+  /// The width of the app tray below, so the row starts and ends where the tray does.
   final double width;
 
   /// True when there's anything to show (a song playing, or a show to pick up).
