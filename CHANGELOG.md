@@ -3,6 +3,11 @@
 Newest first. Each update on the TV (Settings → Backup and updates → Updates) and each
 GitHub release shows the part of this list it brings.
 
+## 1.36.0
+**Changed**
+- **Keep watching holds your last 10 shows**, not just 3. The row now runs to the edge of the screen and slides along as you press Right, with a soft fade at the edge so you can tell there's more. It stops at the last show instead of jumping somewhere else, and Left brings you back.
+- Keep watching is lighter on the box: it only redraws when something actually changed, and loads the pictures at the size they're shown.
+
 ## 1.35.2
 **Fixed**
 - Opening an app or a link from your phone (Foyer Drop) now works while the TV is already in another app. Before, the phone said it was sent but nothing happened until you went back to the home screen.
