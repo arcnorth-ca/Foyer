@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show KeyUpEvent, LogicalKeyboardKey;
 import 'i18n.dart';
 import 'main.dart';
 import 'screens.dart';
