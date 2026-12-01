@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foyer TV</title>
+<meta name="description" content="A calm, ad-free home screen for Google TV and Android TV: your apps, a big clock behind real scenery, Keep watching, search across your apps, and your team's score. Free and open source.">
+<meta property="og:title" content="Foyer TV">
+<meta property="og:description" content="A calm, ad-free home screen for your TV. Your apps, the time, the weather and your team's score. Nothing you didn't ask for.">
+<meta property="og:image" content="img/home.webp">
+<meta name="theme-color" content="#102033">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/jakarta-700.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Foyer TV's page. The opening is Foyer itself: the visitor's own time, in the big clock,
+   tucked behind the scenery of the scene for their time of day (as the TV does).
+   Colour: dusk blue from the night scenes, mist for the light band, ember for the glass that
+   warms at sunset. Type: Plus Jakarta Sans, Foyer's own face. */
+@font-face{font-family:Jakarta;src:url(fonts/jakarta-200.woff2) format('woff2');font-weight:200;font-display:swap}
+@font-face{font-family:Jakarta;src:url(fonts/jakarta-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Jakarta;src:url(fonts/jakarta-500.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:Jakarta;src:url(fonts/jakarta-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Jakarta;src:url(fonts/jakarta-800.woff2) format('woff2');font-weight:800;font-display:swap}
+:root{
+  --dusk:#102033; --slate:#1b3149; --deep:#0a1626;
+  --mist:#edf1f4; --ink:#16283b; --muted:#5b6b7b; --haze:#a9bccd;
+  --ember:#f3b562; --ember-hi:#ffcb85; --pine:#3d7a62;
+  --glass:rgba(255,255,255,.08); --glass-line:rgba(255,255,255,.16);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--dusk);color:#eef3f7;font:18px/1.6 Jakarta,system-ui,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--ember);outline-offset:3px;border-radius:8px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,48px);line-height:1.08;font-weight:800;letter-spacing:-.02em;margin-bottom:14px}
+h3{font-size:22px;line-height:1.25;font-weight:700;margin-bottom:8px}
+p{margin:0 0 14px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(24px,env(safe-area-inset-left))}
+.band{padding:clamp(64px,9vw,120px) 0}
+.lede{font-size:clamp(18px,1.6vw,21px);color:var(--haze);max-width:60ch;margin-bottom:36px}
+.mist{background:var(--mist);color:var(--ink)}
+.mist .lede{color:var(--muted)}
+.deep{background:var(--deep)}
+
+/* ── nav ── */
+.nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px max(20px,4vw);transition:background .25s,border-color .25s;border-bottom:1px solid transparent}
+.nav.solid{background:rgba(10,22,38,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--glass-line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:-.01em;white-space:nowrap}
+.brand img{width:34px;height:34px;border-radius:9px}
+.links{display:flex;align-items:center;gap:2px}
+.links a{text-decoration:none;font-size:15px;font-weight:500;padding:9px 13px;border-radius:999px;color:#dce6ee}
+.links a:hover{background:var(--glass)}
+.links .get{background:var(--ember);color:#2a1a05;font-weight:700;margin-left:8px}
+.links .get:hover{background:var(--ember-hi)}
+@media (max-width:820px){.links a:not(.get){display:none}}
+
+/* ── the TV screen: a 1920 x 1080 stage, scaled ── */
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;container-type:inline-size;background:#0b1424}
+.stage .sky,.stage .front{position:absolute;left:0;width:100%;pointer-events:none;user-select:none}
+.stage .sky{top:0;height:100%;object-fit:cover}
+.stage .front{height:38.889%} /* 420 of 1080 */
+.stage .date,.stage .time{position:absolute;left:0;right:0;text-align:center;color:#fff;line-height:1;margin:0}
+.stage .date{font-size:2.2917cqw;font-weight:500;color:rgba(255,255,255,.92);text-shadow:0 .1cqw .9cqw rgba(0,0,0,.6)}
+.stage .time{font-size:20.833cqw;font-weight:700;color:rgba(255,255,255,.84);letter-spacing:-.01em;text-shadow:0 .2cqw 1cqw rgba(0,0,0,.27);font-variant-numeric:tabular-nums}
+.stage .name{position:absolute;right:2.2cqw;bottom:1.8cqw;font-size:1.25cqw;font-weight:500;color:rgba(255,255,255,.8);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+
+/* ── hero ── */
+.hero{padding-top:76px;background:radial-gradient(70% 60% at 50% 30%,#1a2f4a,var(--deep) 70%)}
+/* the screen sits on a TV: framed, and small enough that the headline shows below it */
+.hero .stage{width:min(calc(100% - 32px),calc((100svh - 76px - 190px)*16/9),1500px);margin:0 auto;border:clamp(5px,.7vw,10px) solid #04070c;border-radius:clamp(10px,1.2vw,18px);box-shadow:0 40px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06)}
+@media (max-width:700px){.hero .stage{width:calc(100% - 24px)}}
+.intro{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:end;padding:clamp(44px,6vw,80px) 0 clamp(64px,8vw,104px)}
+.intro h1{font-size:clamp(40px,6.2vw,84px);line-height:1;font-weight:800;letter-spacing:-.035em;margin-bottom:22px}
+.intro .lede{margin-bottom:30px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:999px;font-weight:700;font-size:17px;text-decoration:none;border:1.5px solid var(--glass-line);background:var(--glass)}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.primary{background:var(--ember);border-color:var(--ember);color:#2a1a05}
+.btn.primary:hover{background:var(--ember-hi)}
+.btn svg{width:20px;height:20px;flex:none}
+.works{border-left:1.5px solid var(--glass-line);padding-left:clamp(20px,3vw,36px)}
+.works p{color:var(--haze);font-size:16px;margin-bottom:12px}
+.apps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.apps li{padding:8px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--glass-line);font-weight:600;font-size:15px}
+@media (max-width:860px){.intro{grid-template-columns:1fr}.works{border-left:0;padding-left:0;border-top:1.5px solid var(--glass-line);padding-top:24px}}
+
+/* ── a screenshot on a TV ── */
+.tv{position:relative;border-radius:14px;background:#05080d;padding:clamp(6px,.9vw,12px);box-shadow:0 2px 0 #1e2a37 inset,0 30px 70px -20px rgba(0,0,0,.6)}
+.tv img{border-radius:6px;width:100%;aspect-ratio:16/9;object-fit:cover}
+.tv.big::after{content:"";position:absolute;left:50%;bottom:-22px;width:22%;height:12px;transform:translateX(-50%);border-radius:0 0 10px 10px;background:linear-gradient(#141c26,#0a0f15)}
+.shot-caption{color:var(--haze);font-size:15px;margin-top:14px}
+.mist .shot-caption{color:var(--muted)}
+
+/* ── features: rows of a screen and what it does ── */
+.row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;margin-top:clamp(56px,7vw,96px)}
+.row.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.row.flip .tv{order:2}
+.row ul{margin:0;padding-left:20px;color:var(--haze)}
+.row li{margin-bottom:8px}
+.row li b{color:#fff;font-weight:700}
+@media (max-width:860px){.row,.row.flip{grid-template-columns:1fr}.row.flip .tv{order:0}}
+.little{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px 48px;margin-top:clamp(64px,8vw,104px);padding-top:clamp(40px,5vw,56px);border-top:1px solid var(--glass-line)}
+.little h3{font-size:19px}
+.little p{color:var(--haze);font-size:16px;margin:0}
+
+/* ── scenes: a day, sunrise to night ── */
+.day{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-top:22px;padding-top:30px}
+.day::before{content:"";position:absolute;left:0;right:0;top:9px;height:6px;border-radius:6px;background:linear-gradient(90deg,#f6c89a,#bfe0f2 30%,#8fc3ea 50%,#f3b562 72%,#5b4a86 86%,#14203b)}
+.scene{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left}
+.scene img{border-radius:10px;aspect-ratio:16/9;object-fit:cover;width:100%;outline:2px solid transparent;outline-offset:3px;transition:outline-color .15s}
+.scene[aria-pressed=true] img{outline-color:var(--ember)}
+.scene:hover img{outline-color:rgba(243,181,98,.5)}
+.scene span{display:block;font-size:13px;font-weight:600;margin-top:8px;line-height:1.3}
+.scene small{display:block;font-size:12px;color:var(--haze);font-weight:400}
+@media (max-width:760px){.day{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}}
+.scenes .stage{border-radius:14px;margin-top:8px}
+
+/* ── phone ── */
+.phone{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.phone img{border-radius:18px}
+.phone ul{list-style:none;margin:0;padding:0}
+.phone li{padding:12px 0;border-bottom:1px solid var(--glass-line);color:var(--haze);font-size:17px}
+.phone li b{color:#fff;display:block;font-size:18px}
+@media (max-width:860px){.phone{grid-template-columns:1fr}}
+
+/* ── install ── */
+.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;gap:22px;max-width:820px}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);gap:20px;align-items:start;background:#fff;border-radius:20px;padding:26px 28px;box-shadow:0 1px 0 #d9e1e8}
+.steps>li::before{content:counter(s);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font-weight:800;font-size:22px}
+.steps h3{margin-top:12px}
+.steps p{color:var(--muted);margin:0}
+.code{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,8px);max-width:520px;margin:16px 0 14px}
+.code kbd{font:200 clamp(26px,5vw,52px)/1 Jakarta,sans-serif;aspect-ratio:1/1.12;display:grid;place-items:center;border-radius:16px;background:linear-gradient(#22374f,#16283b);color:#fff;box-shadow:0 4px 0 #0b1726,0 8px 18px -6px rgba(11,23,38,.5)}
+.copy{appearance:none;border:1.5px solid #cdd6de;background:#fff;color:var(--ink);font:600 15px Jakarta,sans-serif;padding:9px 16px;border-radius:999px;cursor:pointer}
+.copy:hover{border-color:var(--ink)}
+.small{font-size:14px;color:var(--muted);word-break:break-word}
+.fit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:clamp(56px,7vw,88px);border-top:2px solid var(--ink)}
+.fit div{padding:22px 24px 6px 0}
+.fit div+div{padding-left:24px;border-left:1px solid #d3dbe2}
+.fit h3{display:flex;align-items:center;gap:10px;font-size:19px}
+.fit h3 i{width:12px;height:12px;border-radius:50%;flex:none}
+.fit p{color:var(--muted);font-size:16px}
+@media (max-width:600px){.steps>li{grid-template-columns:1fr;gap:6px;padding:22px 20px}.steps>li::before{width:44px;height:44px;font-size:18px}}
+@media (max-width:760px){.fit{grid-template-columns:1fr}.fit div+div{padding-left:0;border-left:0;border-top:1px solid #d3dbe2}}
+.pc{margin-top:clamp(48px,6vw,72px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:30px 32px;border-radius:20px;background:var(--ink);color:#fff}
+.pc p{color:var(--haze);margin:0}
+@media (max-width:760px){.pc{grid-template-columns:1fr}}
+
+/* ── what's new ── */
+.news{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:40px}
+.news article h3{font-size:28px;font-weight:200;letter-spacing:-.01em;margin-bottom:4px}
+.news article h4{font-size:15px;font-weight:700;color:var(--ember);margin:14px 0 6px}
+.news ul{margin:0;padding-left:18px;color:var(--haze);font-size:16px}
+.news li{margin-bottom:8px}
+.news li b{color:#fff}
+
+/* ── questions ── */
+.faq{max-width:820px}
+.faq details{border-bottom:1px solid #d3dbe2}
+.faq summary{cursor:pointer;list-style:none;padding:20px 40px 20px 0;font-weight:700;font-size:19px;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";position:absolute;right:8px;top:50%;width:10px;height:10px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+.faq details[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+.faq details p{color:var(--muted);margin:0 0 20px}
+
+footer{padding:56px 0 64px;background:var(--deep);color:var(--haze);font-size:14px}
+footer .wrap{display:grid;gap:10px}
+footer a{color:#dbe6ef}
+footer .line{display:flex;align-items:center;gap:12px;font-weight:700;color:#fff;font-size:16px;margin-bottom:8px}
+footer .line img{width:28px;height:28px;border-radius:8px}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top"><img src="icon.png" alt="">Foyer TV</a>
+  <nav class="links" aria-label="Sections">
+    <a href="#features">What you get</a>
+    <a href="#scenes">Scenes</a>
+    <a href="#phone">Phone</a>
+    <a href="#faq">Questions</a>
+    <a class="get" href="#install">Get Foyer TV</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero" aria-label="Foyer TV">
+  <div class="stage" id="hero-stage" role="img" aria-label="Foyer TV's home screen: a big clock showing the time where you are, behind real scenery"></div>
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <h1>A calm home screen for your TV.</h1>
+        <p class="lede">Most streaming boxes open on a wall of ads, sponsored shows and apps you never asked for. Foyer TV replaces that screen with your apps, a big clock, the weather and your team's score. Nothing else.</p>
+        <div class="cta">
+          <a class="btn primary" href="#install">Install it on your TV</a>
+          <a class="btn" href="https://github.com/matthewsleclair-hue/Foyer">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+            See the code on GitHub</a>
+        </div>
+      </div>
+      <div class="works">
+        <p>Everything you already watch keeps working. Foyer only changes the screen between your apps.</p>
+        <ul class="apps">
+          <li>Netflix</li><li>Prime Video</li><li>Crave</li><li>Disney+</li><li>YouTube</li><li>Plex</li><li>Apple TV</li><li>Fibe TV</li><li>Spotify</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>This is what you see when you press Home</h2>
+    <p class="lede">Your favourite apps along the bottom in the order you like, the shows you're part way through, and a greeting. Free, with no ads and no account.</p>
+    <figure style="margin:0">
+      <div class="tv big"><img src="img/home.webp" width="1600" height="900" alt="Foyer TV's home screen: a photo scene with a big clock, Keep watching cards and a row of apps"></div>
+    </figure>
+
+    <div class="row">
+      <div class="tv"><img src="img/search.webp" width="1600" height="900" loading="lazy" alt="Search: where a show is streaming, with the apps on this TV first"></div>
+      <div>
+        <h3>Find something to watch</h3>
+        <ul>
+          <li><b>Keep watching</b> shows your last 10 shows from Netflix, Disney+, Prime Video, Plex, YouTube and more. One press picks up right where you left off.</li>
+          <li><b>Search everything:</b> type a show and see which of your apps have it where you live. Pick one and the show itself opens.</li>
+          <li><b>Put on a show from your phone:</b> type "Bluey" and the TV finds it in one of your apps.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="row flip">
+      <div class="tv"><img src="img/alert.webp" width="1600" height="900" loading="lazy" alt="A goal alert in the team's colours over a show"></div>
+      <div>
+        <h3>Your team, while you watch something else</h3>
+        <ul>
+          <li><b>Live scores</b> for the NHL, MLB, NBA, NFL and Formula 1 on the home screen.</li>
+          <li><b>A small pop-up</b> in your team's colours when they score, even in the middle of a Netflix show.</li>
+          <li>Hold the alerts back a few seconds if your stream runs behind.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="tv"><img src="img/sleep.webp" width="1600" height="900" loading="lazy" alt="The moon menu: sleep timer, screen off, soundscapes and a fireplace"></div>
+      <div>
+        <h3>Evenings and bedtime</h3>
+        <ul>
+          <li><b>A sleep timer</b> that turns the TV off after an episode or two, with a "still watching?" note first.</li>
+          <li><b>Screen off:</b> the picture goes black and the sound keeps playing.</li>
+          <li><b>Soundscapes</b> (rain, waves, a fire, brown noise) and a crackling fireplace.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="row flip">
+      <div class="tv"><img src="img/settings.webp" width="1600" height="900" loading="lazy" alt="Settings with sections on the left and options on the right"></div>
+      <div>
+        <h3>Your TV's settings, without the maze</h3>
+        <ul>
+          <li>Wi-Fi, Bluetooth headphones, picture, sound and storage, in plain words.</li>
+          <li><b>Everyone gets their own</b> apps and sports teams: pick your name and Foyer says "Good evening, Sarah".</li>
+          <li>In English or in <b>French</b>, switched in one press.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="little">
+      <div><h3>Open apps, like an Apple TV</h3><p>Press Back twice to see what's open as big cards, and swipe one up to close it.</p></div>
+      <div><h3>Rearrange like an iPhone</h3><p>Hold OK on an app, the tiles wiggle, and Left and Right move it.</p></div>
+      <div><h3>The weather, outside the window</h3><p>Rain, snow or fog drift over the background when that's the weather where you live.</p></div>
+      <div><h3>Holidays</h3><p>Hearts for Valentine's Day, shamrocks, Easter, Halloween, Christmas lights and a New Year's countdown, by themselves.</p></div>
+      <div><h3>No internet? It says why</h3><p>An orange button explains what's wrong and offers the fix.</p></div>
+      <div><h3>Updates by themselves</h3><p>New versions install from GitHub when nobody's watching. You can turn that off.</p></div>
+      <div><h3>Your own games</h3><p>Your Game Boy, NES, SNES, N64 and Sega games with box art, and a controller paired in a few presses.</p></div>
+      <div><h3>Never stuck</h3><p>If Foyer ever keeps crashing, the TV's own home screen steps in for a few minutes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band deep scenes" id="scenes">
+  <div class="wrap">
+    <h2>Eight scenes that follow the sun</h2>
+    <p class="lede">The clock sits behind the scenery, so peaks and treetops tuck in front of the numbers. The scenes take turns, or follow the real sunrise and sunset where you live. Pick one to see it with your time.</p>
+    <div class="stage" id="scene-stage" role="img" aria-label="The scene you picked, with your time"></div>
+    <div class="day" id="day" role="group" aria-label="Scenes through the day">{{SCENE_BUTTONS}}</div>
+  </div>
+</section>
+
+<section class="band" id="phone">
+  <div class="wrap phone">
+    <img src="img/companion.webp" width="1600" height="826" loading="lazy" alt="The Foyer companion on a phone: sign in, notes, open on TV and the remote">
+    <div>
+      <h2>Your phone helps too</h2>
+      <p class="lede" style="margin-bottom:20px">An optional companion that opens from a link: add it to your home screen and it gets its own icon. Nothing to download from an app store.</p>
+      <ul>
+        <li><b>A remote with a real keyboard</b>Type passwords and searches on your phone instead of letter by letter.</li>
+        <li><b>Open on TV</b>Tap Netflix or Plex on your phone and it opens on the TV.</li>
+        <li><b>Photos, notes and drawings</b>"Pizza's in the fridge" pops up on the TV for everyone.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band mist" id="install">
+  <div class="wrap">
+    <h2>Install it with just the remote</h2>
+    <p class="lede">Foyer TV isn't in the Play Store. It comes straight from its GitHub page, free, and takes about five minutes on a Google TV.</p>
+    <ol class="steps">
+      <li>
+        <div>
+          <h3>Turn on developer mode</h3>
+          <p>On the TV, go to <b>Settings → System → About</b> and press <b>Android TV OS build</b> seven times, until it says you're a developer.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Get Downloader and type this code</h3>
+          <p>Install <b>Downloader</b> by AFTVnews from the Play Store, open it, and type:</p>
+          <div class="code" aria-label="Downloader code 5 7 0 0 7 0 2"><kbd>5</kbd><kbd>7</kbd><kbd>0</kbd><kbd>0</kbd><kbd>7</kbd><kbd>0</kbd><kbd>2</kbd></div>
+          <p>It always downloads the newest Foyer TV. Choose <b>Install</b>, and say yes when the TV asks to let Downloader install apps.</p>
+          <p class="small" style="margin-top:12px">Or type the full link: <span id="apk-link" style="display:block;margin:2px 0 8px">github.com/matthewsleclair-hue/Foyer/releases/latest/download/Foyer.apk</span> <button class="copy" type="button" data-copy="https://github.com/matthewsleclair-hue/Foyer/releases/latest/download/Foyer.apk">Copy link</button></p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Open Foyer TV</h3>
+          <p>Its welcome setup walks you through the rest with the remote: making it your home screen, Wi-Fi, your name, the look and your apps.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="fit">
+      <div><h3><i style="background:var(--pine)"></i>Works great</h3><p>Google TV Streamer, Chromecast with Google TV, Onn 4K Pro, and TVs with Google TV built in (most Sony, TCL, Hisense and Philips).</p></div>
+      <div><h3><i style="background:var(--ember)"></i>Works, with limits</h3><p>Amazon Fire TV sticks: Amazon won't let its home screen be fully replaced. Install with a computer, as in the <a href="https://github.com/matthewsleclair-hue/Foyer/blob/main/GUIDE.md">step-by-step guide</a>.</p></div>
+      <div><h3><i style="background:#b8452f"></i>Needs a box</h3><p>Samsung, LG and Roku TVs. Plug in a Google TV box like an Onn 4K Pro, and Foyer runs on that.</p></div>
+    </div>
+
+    <div class="pc">
+      <div>
+        <h3>Foyer for PC</h3>
+        <p>Got a small Windows PC by the TV? The same home screen, scenes, sports and Plex, full screen on Windows. Unzip it and double-click Install Foyer.</p>
+      </div>
+      <a class="btn primary" href="https://github.com/matthewsleclair-hue/Foyer/releases">Download for Windows</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="new">
+  <div class="wrap">
+    <h2>What's new</h2>
+    <p class="lede">Foyer TV {{VERSION}} is the newest version. Your TV gets each update by itself.</p>
+    <div class="news">{{WHATSNEW}}</div>
+    <p style="margin-top:36px"><a class="btn" href="https://github.com/matthewsleclair-hue/Foyer/blob/main/CHANGELOG.md">Every update so far</a></p>
+  </div>
+</section>
+
+<section class="band mist" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Will Netflix, Prime and my other apps still work?</summary><p>Yes. They're the same apps from the Play Store, signed in the same way. Foyer only replaces the home screen.</p></details>
+      <details><summary>Can I go back to the normal Google TV home screen?</summary><p>Any time: Settings → TV tools → Home button → Bring back the TV's own home screen.</p></details>
+      <details><summary>Does Foyer collect anything about me?</summary><p>No. There are no ads, no tracking and no account. Weather, scores and where to watch come from public sources, and updates come from GitHub. The phone companion is optional and runs on a small server you or a friend set up.</p></details>
+      <details><summary>Is it in French?</summary><p>Yes. Pick Français on the first setup screen, or in Settings → Appearance → Language. Everything switches at once.</p></details>
+      <details><summary>I have a second TV. Do I set it up again?</summary><p>No. Link it to the phone companion during setup and it offers to copy one of your other boxes: apps, people, teams, look and weather. Sign-ins like Plex aren't copied, so link those again.</p></details>
+      <details><summary>Something looks wrong. What do I do?</summary><p>Press Home to come back to Foyer. If that doesn't help, try Settings → Screensaver and power → Restart, then <a href="https://github.com/matthewsleclair-hue/Foyer/issues">report it on GitHub</a> with a photo of the screen.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes, and open source under the MIT License.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="line"><img src="icon.png" alt="">Foyer TV {{VERSION}}</div>
+    <div>Open source under the <a href="https://github.com/matthewsleclair-hue/Foyer/blob/main/LICENSE">MIT License</a>. <a href="https://github.com/matthewsleclair-hue/Foyer">Code and releases on GitHub</a>.</div>
+    <div>Photo scenes include photos by Christian Joudrey, John Fowler and Jonny Gios on Unsplash. Set in Plus Jakarta Sans (SIL Open Font License).</div>
+    <div>Where to watch comes from TMDB and JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Foyer TV isn't made by or affiliated with Google, Amazon or any streaming service.</div>
+  </div>
+</footer>
+
+<script>
+// The scenes, with where the clock and the cut-out strip go on the 1920 x 1080 screen
+// (the same numbers Foyer uses on the TV).
+const SCENES = {{SCENES_JSON}};
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// what the TV would show now: Foyer's "follow the sun", by the hour here
+function sceneForNow(h) {
+  for (const s of SCENES) if (h >= s.from && h < s.to) return s.key;
+  return 'starlake';
+}
+
+function paint(stage, key) {
+  const s = SCENES.find(x => x.key === key) || SCENES[0];
+  stage.innerHTML = '';
+  const add = (tag, cls, props) => { const e = document.createElement(tag); e.className = cls; Object.assign(e, props); stage.append(e); return e; };
+  add('img', 'sky', { src: 'scenes/' + s.key + '.webp', alt: '', decoding: 'async' });
+  const date = add('p', 'date', {});
+  date.style.top = (Math.max(s.top - 95, 74) / 1080 * 100) + '%';
+  const time = add('p', 'time', {});
+  time.style.top = ((s.top + 6) / 1080 * 100) + '%';
+  if (s.front != null) {
+    const f = add('img', 'front', { src: 'scenes/' + s.key + '-front.webp', alt: '', decoding: 'async' });
+    f.style.top = (s.front / 1080 * 100) + '%';
+  }
+  add('span', 'name', { textContent: s.name });
+  stage.dataset.scene = s.key;
+  tick();
+}
+
+function tick() {
+  const d = new Date();
+  const h = d.getHours() % 12 || 12;
+  const t = h + ':' + String(d.getMinutes()).padStart(2, '0');
+  const ds = DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
+  for (const e of document.querySelectorAll('.stage .time')) e.textContent = t;
+  for (const e of document.querySelectorAll('.stage .date')) e.textContent = ds;
+}
+
+const hero = document.getElementById('hero-stage');
+const picked = document.getElementById('scene-stage');
+const now = sceneForNow(new Date().getHours());
+paint(hero, now);
+paint(picked, now);
+function press(key) {
+  for (const b of document.querySelectorAll('.scene')) b.setAttribute('aria-pressed', String(b.dataset.key === key));
+}
+press(now);
+document.getElementById('day').addEventListener('click', e => {
+  const b = e.target.closest('.scene');
+  if (!b) return;
+  paint(picked, b.dataset.key);
+  press(b.dataset.key);
+});
+setTimeout(function again() { tick(); setTimeout(again, 60000 - Date.now() % 60000 + 50); }, 60000 - Date.now() % 60000 + 50);
+
+// the bar along the top gets its glass once the page scrolls past the screen
+const nav = document.getElementById('nav');
+const solid = () => nav.classList.toggle('solid', window.scrollY > 40);
+addEventListener('scroll', solid, { passive: true });
+solid();
+
+for (const b of document.querySelectorAll('.copy')) {
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select the link above'; }
+    setTimeout(() => { b.textContent = 'Copy link'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>

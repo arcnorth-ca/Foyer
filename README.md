@@ -7,6 +7,8 @@
 <p align="center"><b>A calm, ad-free home screen for your TV.</b><br>
 Your apps, the time, the weather and your team's score. Nothing you didn't ask for.</p>
 
+<p align="center"><a href="https://matthewsleclair-hue.github.io/Foyer/"><b>matthewsleclair-hue.github.io/Foyer</b></a>: the website, with how to install it</p>
+
 ---
 
 ## What is Foyer TV?
