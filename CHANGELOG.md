@@ -3,6 +3,12 @@
 Newest first. Each update on the TV (Settings → Backup and updates → Updates) and each
 GitHub release shows the part of this list it brings.
 
+## 1.37.0
+**Changed**
+- **Foyer Drop (the phone companion) no longer needs an invite.** Link this TV now uses Foyer TV's own Foyer Drop, foyerdrop.arcnorth.ca, without asking for an address. On your phone, tap **Create an account** and type the code your TV shows: the account is made and the TV links itself, in one step.
+- **Forgot your password?** On the sign-in page, type the code one of your own TVs shows (Settings → Home screen → Foyer Drop → Link again) and choose a new one.
+- You can still use your own Foyer Drop server: set its address in Settings → Home screen → Foyer Drop.
+
 ## 1.36.1
 **Changed**
 - Keep watching now ends at the right edge of the app tray, the same way it starts at its left edge, so the two line up on both sides. (With only one or two apps on the home screen, it stays wide enough for a whole card.)
