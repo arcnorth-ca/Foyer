@@ -63,7 +63,17 @@ Only the owner can link or unlink TVs and add or remove people. A person in more
 
 ## Family and friends
 
-The owner sees an **invite code** on the TVs page. Others pick "Create an account" and enter it.
+**Anyone with a Foyer TV can join on their own.** On the sign-in page they tap **Create an account** and type the
+5-letter code their TV shows (Settings → Home screen → Foyer Drop → Link this TV). The account is made and that TV
+links itself in one step. A code is only good while a TV is showing it, so nobody can sign up without a Foyer TV.
+
+- **Forgot password?** They type the code one of their own TVs shows (Link again). A code from someone else's TV is
+  refused. You can still make reset codes for anyone on the TVs page.
+- **Households that sign up on their own** can't send game files, and get `QUOTA_MB` (250 MB) for photos and drawings.
+  On the TVs page, **Trust** lifts both for someone you know. Your own household and people who join with your
+  **invite code** have no limits.
+- `OPEN_SIGNUP=0` in `.env` turns this off: then only invite codes work.
+
 Each account has its own TVs, notes, drawings and photos.
 
 ## Notes
@@ -71,7 +81,27 @@ Each account has its own TVs, notes, drawings and photos.
 - Everything is stored in `./data` (a SQLite file and the pictures). Back that folder up.
 - Photos are shrunk to 1920 px on upload so the stick stays fast.
 - Notes disappear after 24 hours by default (`NOTE_HOURS`), or choose how long on the page.
-- Away from home: put it behind HTTPS (for example a Cloudflare Tunnel). Do not open the port raw to the internet.
+- Away from home: put it behind HTTPS with a **Cloudflare Tunnel** (see below). Do not open the port raw to the internet:
+  the sign-up limits trust Cloudflare's `CF-Connecting-IP`, which only Cloudflare should be able to set.
+
+## On the internet with Cloudflare (foyerdrop.arcnorth.ca)
+
+1. In Cloudflare: **Zero Trust → Networks → Tunnels → Create a tunnel** (Cloudflared), name it `foyer-drop`, and copy
+   the token it shows.
+2. On the server, add the connector next to Foyer Drop (in `docker-compose.yml`):
+   ```yaml
+     cloudflared:
+       image: cloudflare/cloudflared:latest
+       restart: unless-stopped
+       command: tunnel --no-autoupdate run
+       environment:
+         TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+   ```
+   and put `TUNNEL_TOKEN=…` in `.env` (never in the repo). `docker compose up -d`.
+3. Back in the tunnel: **Public hostname → Add**: subdomain `foyerdrop`, domain `arcnorth.ca`, service
+   `http://foyer-drop:8080`. Cloudflare makes the DNS record and the HTTPS certificate by itself.
+4. Close port 8080 to the outside if it was ever open. The tunnel reaches out from your server, so no port forwarding
+   is needed.
 - Upgrading from the first version (the one with `FOYER_TOKEN`): the token is no longer used. Photos already sent move to the first account you create. Old notes are not kept.
 
 ## Search on the TVs

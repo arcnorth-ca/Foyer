@@ -9,6 +9,9 @@ services:
       # Foyer updates straight from GitHub (or set the token on the web page: TVs → Foyer updates from GitHub)
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_REPO: ${GITHUB_REPO:-matthewsleclair-hue/Foyer}
+    # anyone with a Foyer TV can make an account with their TV's code (0 = invite codes only)
+    #   OPEN_SIGNUP: "1"
+    #   QUOTA_MB: "250"         # room per self-signed-up household (photos, drawings)
     # more settings:
     #   NOTE_HOURS: "24"        # how long notes show by default
     #   MAX_PHOTO_PX: "1920"    # photos are shrunk to this size for the stick

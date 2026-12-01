@@ -125,14 +125,14 @@ section{animation:rise .35s ease-out}
     <label for="aName">Name</label>
     <input id="aName" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="for example matthew">
     <div id="resetWrap" class="hide">
-      <label for="aReset">Reset code</label>
-      <input id="aReset" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKLM">
+      <label for="aReset">The code your TV shows, or a reset code</label>
+      <input id="aReset" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCDE">
     </div>
     <label for="aPass" id="passLabel">Password</label>
     <input id="aPass" type="password" autocomplete="current-password" placeholder="At least 8 characters">
     <div id="inviteWrap" class="hide">
-      <label for="aInvite">Invite code, or a household code from someone already here</label>
-      <input id="aInvite" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">
+      <label for="aInvite">The code your TV shows (or an invite code)</label>
+      <input id="aInvite" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
     </div>
     <button class="btn" id="authBtn" onclick="doAuth()">Sign in</button>
     <p class="msg" id="authMsg"></p>
@@ -183,6 +183,7 @@ section{animation:rise .35s ease-out}
     <div class="card">
       <label class="pick"><b>Choose photos</b><span id="pickHint">Tap to pick from this phone</span><input id="pics" type="file" accept="image/*" multiple onchange="sendPics()"></label>
       <p class="msg" id="mPhotos"></p>
+      <p class="msg hide" id="room" style="font-size:13px"></p>
     </div>
     <div class="card"><label>Photos on the TV</label><div class="grid" id="grid"></div></div>
   </section>
@@ -354,7 +355,7 @@ let resetting=false;
 function paintAuth(){
   const make=(creating||firstRun)&&!resetting;
   $('authTitle').textContent=resetting?'Choose a new password':(firstRun?'Set up Foyer Drop':(make?'Create an account':'Welcome back'));
-  $('authSub').textContent=resetting?'Ask the person who runs this server for a reset code, then enter it here.':(firstRun?'Create the first account. It becomes the owner of this server.':(make?'You need an invite code from whoever runs this server.':'Sign in to send things to your TV.'));
+  $('authSub').textContent=resetting?'On one of your TVs, go to Settings › Home screen › Foyer Drop › Link again, and type the code it shows.':(firstRun?'Create the first account. It becomes the owner of this server.':(make?'On your TV, go to Settings › Home screen › Foyer Drop › Link this TV. Type the code it shows here, and the TV links itself too.':'Sign in to send things to your TV.'));
   $('authBtn').textContent=resetting?'Save new password':(make?'Create account':'Sign in');
   $('inviteWrap').classList.toggle('hide',!(creating&&!firstRun&&!resetting));
   $('resetWrap').classList.toggle('hide',!resetting);
@@ -376,7 +377,8 @@ async function doAuth(){
     const j=await getJSON(resetting?'/api/reset':(make?'/api/signup':'/api/login'),{method:'POST',json:body});
     T=j.token;ME=j.name;store.set('foyerSession',T);store.set('foyerName',ME);$('aPass').value='';$('aReset').value='';resetting=false;
     setHome(j.home||'');
-    start(make?'tvs':'notes')
+    await start(make?'tvs':'notes');
+    if(j.tv)say('mTvs','Linked '+j.tv+'. The TV will say so in a few seconds.')
   }catch(e){say('authMsg',e.message,true)}
   b.disabled=false}
 async function signOut(){try{await api('/api/logout',{method:'POST'})}catch(e){}T='';store.set('foyerSession','');setHome('');HOMES=[];creating=false;resetting=false;showAuth()}
@@ -620,12 +622,16 @@ async function loadAccts(){
   j.accounts.forEach(a=>{
     const row=document.createElement('div');row.className='item';row.style.alignItems='center';
     const n=esc(a.name+(a.owner?' (owner)':''));
+    const s=document.createElement('small');s.textContent=(a.open?'Signed up with a TV code · no games, '+j.quota+' MB · ':'')+mb(a.used)+' used';n.appendChild(s);
+    const t=document.createElement('button');t.className='chip';t.textContent=a.open?'Trust':'Limit';
+    t.title=a.open?'Let them send games, with no storage limit':'Back to no games and a storage limit';
+    t.onclick=async()=>{try{await getJSON('/api/accounts/'+encodeURIComponent(a.name)+'/trust',{method:'POST',json:{trusted:a.open}});loadAccts()}catch(e){say('mAccts',e.message,true)}};
     const b=document.createElement('button');b.className='chip';b.textContent='Reset code';
     b.onclick=async()=>{if(!confirm('Make a password reset code for '+a.name+'?'))return;
       try{const r=await getJSON('/api/accounts/'+encodeURIComponent(a.name)+'/reset',{method:'POST'});
         say('mAccts','Code for '+r.name+': '+r.code+'  ·  They tap "Forgot password?" on the sign-in page. Works for 24 hours.')
       }catch(e){say('mAccts',e.message,true)}};
-    row.append(n,b);box.appendChild(row)})}
+    row.append(n);if(!a.owner)row.append(t);row.append(b);box.appendChild(row)})}
 async function changePass(){
   try{await api('/api/password',{method:'POST',json:{old:$('pOld').value,new:$('pNew').value}});$('pOld').value=$('pNew').value='';say('mPass','Password changed.')
   }catch(e){say('mPass',e.message,true)}}
@@ -653,7 +659,15 @@ async function start(tab){
   $('auth').classList.add('hide');$('app').classList.remove('hide');$('nav').classList.remove('hide');
   paintWho();hello();$('from').value=$('dFrom').value=store.get('foyerFrom');
   try{await loadHomes()}catch(e){if(!T)return}
+  loadRoom().catch(()=>{});
   const p=tab||store.get('foyerTab');go(loaders[p]?p:'notes')}
+// households that signed up with a TV's code: their room on this server, and no games
+async function loadRoom(){
+  const j=await getJSON('/api/me'),g=document.querySelector('#nav [data-p=games]');
+  if(g)g.classList.toggle('hide',j.games===false);
+  const r=$('room'),st=j.storage||{};
+  r.classList.toggle('hide',!st.limit);
+  if(st.limit)r.textContent='Using '+mb(st.used)+' of '+mb(st.limit)+' for photos and drawings.'}
 start();
 
 // iPhone ignores the viewport lock for pinching, so stop double-tap and pinch zoom directly.

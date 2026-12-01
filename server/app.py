@@ -37,6 +37,12 @@ CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to mix up
 PHOTOS.mkdir(parents=True, exist_ok=True)
 GAMES.mkdir(parents=True, exist_ok=True)
 MAX_GAME_MB = int(os.environ.get("MAX_GAME_MB", "128"))
+# Anyone with a Foyer TV can make an account by typing the code their TV shows (no invite from
+# you needed). Set OPEN_SIGNUP=0 to go back to invite codes only.
+OPEN_SIGNUP = os.environ.get("OPEN_SIGNUP", "1").strip().lower() not in ("0", "false", "no", "off")
+# Room for each household's photos, drawings and games, in MB (0 = no limit). The server's
+# owner and the people they invite have no limit.
+QUOTA_MB = int(os.environ.get("QUOTA_MB", "250"))
 # game files the TVs can pick up: Game Boy (Color/Advance), NES, SNES, N64, Mega Drive, Master System, Game Gear
 GAME_EXT = {"gba", "gb", "gbc", "nes", "sfc", "smc", "n64", "z64", "v64", "md", "gen", "smd", "sms", "gg"}
 DRAWINGS.mkdir(parents=True, exist_ok=True)
@@ -79,10 +85,15 @@ with closing(db()) as _c, _c:
 
 
 with closing(db()) as _c, _c:
-    try:
-        _c.execute("ALTER TABLE tokens ADD COLUMN device TEXT")  # added later; fine if it exists
-    except sqlite3.OperationalError:
-        pass
+    for _sql in (
+        "ALTER TABLE tokens ADD COLUMN device TEXT",
+        # 1 = signed up on their own with a TV's code: no games, and a storage limit
+        "ALTER TABLE users ADD COLUMN open INTEGER DEFAULT 0",
+    ):
+        try:
+            _c.execute(_sql)  # added later; fine if it's already there
+        except sqlite3.OperationalError:
+            pass
 
 
 def _hash_token(t: str) -> str:
@@ -259,20 +270,29 @@ def signup(body: dict, request: Request):
     with closing(db()) as c, c:
         first = c.execute("SELECT COUNT(*) n FROM users").fetchone()["n"] == 0
         join_home = None
+        tv_code = None
         if not first:
-            # either the server's invite code, or a household code from someone already here
+            # the server's invite code, a household code from someone already here, or the
+            # code a Foyer TV is showing (anyone with a Foyer TV can join on their own)
             given = re.sub(r"[^A-Z0-9]", "", str(body.get("invite", "")).upper())
             server_code = re.sub(r"[^A-Z0-9]", "", _invite(c))
             if not given or not secrets.compare_digest(given, server_code):
                 join_home = _join_owner(c, given)
                 if join_home is None:
-                    raise HTTPException(403, "That code is not right, or it ran out. Ask for a new one.")
+                    if OPEN_SIGNUP and _tv_waiting(given):
+                        tv_code = given
+                    else:
+                        raise HTTPException(
+                            403,
+                            "That code is not right, or it ran out. On your TV, go to Settings › Home screen › "
+                            "Foyer Drop › Link this TV and type the code it shows.",
+                        )
         if c.execute("SELECT 1 FROM users WHERE name=?", (name,)).fetchone():
             raise HTTPException(409, "That name is taken.")
         salt = secrets.token_bytes(16)
         cur = c.execute(
-            "INSERT INTO users(name,pw,salt,owner,created) VALUES(?,?,?,?,?)",
-            (name, _hash_pw(pw, salt), salt.hex(), 1 if first else 0, time.time()),
+            "INSERT INTO users(name,pw,salt,owner,created,open) VALUES(?,?,?,?,?,?)",
+            (name, _hash_pw(pw, salt), salt.hex(), 1 if first else 0, time.time(), 1 if tv_code else 0),
         )
         if first:
             _adopt_old_files(c, cur.lastrowid)
@@ -282,7 +302,9 @@ def signup(body: dict, request: Request):
                 (join_home, cur.lastrowid, time.time()),
             )
         token = _new_token(c, cur.lastrowid, "web", "web")
-    return {"token": token, "name": name, "owner": first, "id": cur.lastrowid, "home": join_home}
+        # signed up with the TV's code: that TV is theirs now too, no second step
+        tv = _claim_tv(c, tv_code, cur.lastrowid, name) if tv_code else None
+    return {"token": token, "name": name, "owner": first, "id": cur.lastrowid, "home": join_home, "tv": tv}
 
 
 @app.post("/api/login")
@@ -325,8 +347,26 @@ def accounts(w: Who = Depends(web)):
     if not w.owner:
         raise HTTPException(403, "Only the owner can do that")
     with closing(db()) as c:
-        rows = c.execute("SELECT name,owner,created FROM users ORDER BY created").fetchall()
-    return {"accounts": [dict(r) for r in rows]}
+        rows = c.execute("SELECT id,name,owner,created,open FROM users ORDER BY created").fetchall()
+        out = [{**dict(r), "used": _used(r["id"])} for r in rows]
+    for a in out:
+        a.pop("id", None)
+        a["open"] = bool(a["open"])
+    return {"accounts": out, "quota": QUOTA_MB}
+
+
+@app.post("/api/accounts/{name}/trust")
+def account_trust(name: str, body: dict, w: Who = Depends(web)):
+    """The owner lets someone who signed up on their own send games and use as much room as they like
+    (or takes that back)."""
+    if not w.owner:
+        raise HTTPException(403, "Only the owner can do that")
+    with closing(db()) as c, c:
+        cur = c.execute("UPDATE users SET open=? WHERE name=? AND owner=0",
+                        (0 if body.get("trusted") else 1, name.strip().lower()))
+        if not cur.rowcount:
+            raise HTTPException(404, "No account with that name")
+    return {"ok": True}
 
 
 @app.post("/api/accounts/{name}/reset")
@@ -349,6 +389,8 @@ def reset_password(body: dict, request: Request):
     if _limited(key, 8, 600, add=False):
         raise HTTPException(429, "Too many tries. Wait a few minutes.")
     code = re.sub(r"[^A-Z0-9]", "", str(body.get("code", "")).upper())
+    if len(code) == 5:
+        return _reset_with_tv(name, code, str(body.get("password", "")), key)
     code = "-".join(code[i:i + 4] for i in range(0, len(code), 4))
     with closing(db()) as c, c:
         row = c.execute(
@@ -365,6 +407,36 @@ def reset_password(body: dict, request: Request):
         c.execute("DELETE FROM tokens WHERE user_id=? AND kind='web'", (row["id"],))  # sign out everywhere
         token = _new_token(c, row["id"], "web", "web")
     return {"token": token, "name": row["name"], "owner": bool(row["owner"]), "id": row["id"]}
+
+
+def _reset_with_tv(name: str, code: str, password: str, key: str):
+    """Forgot your password? A TV that's already linked to your account shows a code (Link again),
+    and that code proves it's you: no reset code from the server's owner needed."""
+    with _links_lock:
+        _prune_links()
+        v = _links.get(code)
+        device = v.get("device", "") if v and not v["token"] else ""
+    with closing(db()) as c, c:
+        u = c.execute("SELECT id,name,owner FROM users WHERE name=?", (name,)).fetchone()
+        homes = [u["id"]] + [r["owner_id"] for r in c.execute(
+            "SELECT owner_id FROM members WHERE member_id=?", (u["id"],))] if u else []
+        ok = bool(u and device) and any(
+            c.execute("SELECT 1 FROM tokens WHERE user_id=? AND kind='tv' AND device=?", (h, device)).fetchone()
+            for h in homes
+        )
+        if not ok:
+            _limited(key, 8, 600)
+            raise HTTPException(
+                403,
+                "That code isn't from a TV linked to this account. Use the code on one of your own TVs "
+                "(Settings › Home screen › Foyer Drop › Link again), or ask the server's owner for a reset code.",
+            )
+        _set_password(c, u["id"], password)
+        c.execute("DELETE FROM resets WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM tokens WHERE user_id=? AND kind='web'", (u["id"],))  # sign out everywhere
+        token = _new_token(c, u["id"], "web", "web")
+        _claim_tv(c, code, u["id"], u["name"])  # and that TV links again, as it asked to
+    return {"token": token, "name": u["name"], "owner": bool(u["owner"]), "id": u["id"]}
 
 
 @app.post("/api/password")
@@ -407,6 +479,10 @@ def me(w: Who = Depends(web)):
         }
         if w.owner:
             out["invite"] = _invite(c)
+    h = _household(w.user_id)
+    limited = bool(h and h["open"] and not h["owner"])
+    out["games"] = not limited
+    out["storage"] = {"used": _used(w.user_id), "limit": QUOTA_MB * 1048576 if limited and QUOTA_MB else 0}
     return out
 
 
@@ -552,6 +628,25 @@ def link_poll(secret: str = ""):
                     return {"status": "linked", "token": v["token"], "account": v["account"]}
                 return {"status": "waiting"}
     return {"status": "expired"}
+
+
+def _tv_waiting(code: str) -> bool:
+    """A TV is showing this code right now, and nobody has typed it yet."""
+    with _links_lock:
+        _prune_links()
+        v = _links.get(code)
+        return bool(v and not v["token"])
+
+
+def _claim_tv(c, code: str, user_id: int, account: str):
+    """Links the TV showing this code to the household; it notices on its next check."""
+    with _links_lock:
+        v = _links.get(code)
+        if not v or v["token"]:
+            return None
+        v["token"] = _new_token(c, user_id, "tv", v["name"], v.get("device", ""))
+        v["account"] = account
+        return v["name"]
 
 
 @app.post("/api/link/claim")
@@ -892,6 +987,40 @@ def list_photos(w: Who = Depends(who)):
         return {"photos": [r["id"] for r in _media(c, w.user_id, "photo", 500)]}
 
 
+def _used(user_id: int) -> int:
+    """Bytes this household's photos, drawings and games take up."""
+    with closing(db()) as c:
+        media = c.execute("SELECT id,kind FROM media WHERE user_id=?", (user_id,)).fetchall()
+        games = c.execute("SELECT COALESCE(SUM(size),0) n FROM games WHERE user_id=?", (user_id,)).fetchone()["n"]
+    total = int(games or 0)
+    for r in media:
+        p = PHOTOS / f"{r['id']}.jpg" if r["kind"] == "photo" else DRAWINGS / f"{r['id']}.png"
+        try:
+            total += p.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _household(user_id: int):
+    with closing(db()) as c:
+        return c.execute("SELECT owner,open FROM users WHERE id=?", (user_id,)).fetchone()
+
+
+def _check_room(user_id: int, adding: int):
+    """Households that signed up on their own get QUOTA_MB; the owner's and invited ones don't."""
+    h = _household(user_id)
+    if not QUOTA_MB or not h or h["owner"] or not h["open"]:
+        return
+    used = _used(user_id)
+    if used + adding > QUOTA_MB * 1024 * 1024:
+        raise HTTPException(
+            413,
+            f"Your household is using {used / 1048576:.0f} MB of its {QUOTA_MB} MB. "
+            "Delete some photos or drawings to make room.",
+        )
+
+
 @app.post("/api/photos")
 async def add_photos(files: list[UploadFile] = File(...), w: Who = Depends(who)):
     saved = []
@@ -904,9 +1033,12 @@ async def add_photos(files: list[UploadFile] = File(...), w: Who = Depends(who))
             with Image.open(io.BytesIO(raw)) as im:
                 im = ImageOps.exif_transpose(im).convert("RGB")
                 im.thumbnail((MAX_PHOTO_PX, MAX_PHOTO_PX))
-                im.save(PHOTOS / f"{pid}.jpg", "JPEG", quality=85, optimize=True)
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=85, optimize=True)
         except Exception:
             raise HTTPException(400, f"{f.filename} is not a picture I can read")
+        _check_room(w.user_id, buf.tell())
+        (PHOTOS / f"{pid}.jpg").write_bytes(buf.getvalue())
         with closing(db()) as c, c:
             c.execute(
                 "INSERT INTO media(id,user_id,kind,sender,created) VALUES(?,?,?,?,?)",
@@ -953,9 +1085,12 @@ def add_drawing(body: dict, w: Who = Depends(who)):
                 raise ValueError("not a png")
             im = im.convert("RGBA")
             im.thumbnail((1200, 1200))
-            im.save(DRAWINGS / f"{did}.png", "PNG", optimize=True)
+            buf = io.BytesIO()
+            im.save(buf, "PNG", optimize=True)
     except Exception:
         raise HTTPException(400, "That drawing did not arrive properly")
+    _check_room(w.user_id, buf.tell())
+    (DRAWINGS / f"{did}.png").write_bytes(buf.getvalue())
     with closing(db()) as c, c:
         c.execute(
             "INSERT INTO media(id,user_id,kind,sender,created) VALUES(?,?,?,?,?)",
@@ -1004,6 +1139,9 @@ def list_games(w: Who = Depends(who)):
 
 @app.post("/api/games")
 async def add_games(files: list[UploadFile] = File(...), w: Who = Depends(who)):
+    h = _household(w.user_id)
+    if h and h["open"] and not h["owner"]:
+        raise HTTPException(403, "Sending games is for households invited by whoever runs this server.")
     saved = []
     for f in files:
         name = _game_name(f.filename or "")
@@ -1024,6 +1162,11 @@ async def add_games(files: list[UploadFile] = File(...), w: Who = Depends(who)):
                     dest.unlink(missing_ok=True)
                     raise HTTPException(413, f"{name} is bigger than {MAX_GAME_MB} MB")
                 out.write(chunk)
+        try:
+            _check_room(w.user_id, size)
+        except HTTPException:
+            dest.unlink(missing_ok=True)
+            raise
         with closing(db()) as c, c:
             # sending the same file again replaces the old copy
             for r in c.execute("SELECT id FROM games WHERE user_id=? AND name=?", (w.user_id, name)).fetchall():

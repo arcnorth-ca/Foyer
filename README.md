@@ -195,9 +195,11 @@ Your phone becomes Foyer's best friend. The companion app works on **iPhone and 
 - 📝 **Notes and drawings:** leave a note ("Pizza's in the fridge") or a doodle, and it pops up on the TV for everyone to see.
 - 👨‍👩‍👧 **Everyone in the house:** each person gets their own login for the same TV, and notes show who sent them.
 
-**Getting it:** Foyer Drop is optional: it's a small server you run at home (in Docker, see [server/README.md](server/README.md)), or a friend runs for you and sends you an invite. Open the link, make an account, and on the TV go to **Settings → Home screen → Foyer Drop** and enter the short code it shows. On iPhone, tap **Share → Add to Home Screen**; on Android, **⋮ → Add to Home screen**.
+**Getting it:** on the TV, go to **Settings → Home screen → Foyer Drop → Link this TV**. It shows a 5-letter code. On your phone, open **[foyerdrop.arcnorth.ca](https://foyerdrop.arcnorth.ca)**, tap **Create an account** and type that code: the account is made and the TV links itself, in one step. No invite needed. Then on iPhone, tap **Share → Add to Home Screen**; on Android, **⋮ → Add to Home screen**.
 
-The companion app runs on that small server (that's what *Foyer Drop* is). Your photos and notes go there, not to some company. Foyer TV works fine without it; updates come from GitHub either way.
+Forgot your password? Tap **Forgot password?** and type the code one of your TVs shows (**Link again**). Households that sign up this way get 250 MB for photos and drawings. You can also run your own Foyer Drop at home instead (in Docker, see [server/README.md](server/README.md)) and set its address on the TV.
+
+The companion app runs on a small server (that's what *Foyer Drop* is): foyerdrop.arcnorth.ca, or your own. Your photos and notes go there, not to some company. Foyer TV works fine without it; updates come from GitHub either way.
 
 ## What TV do I need?
 
@@ -236,7 +238,7 @@ Yes. They're the same apps from the Play Store. Foyer only replaces the home scr
 Yes, any time: **Settings → TV tools → Home button → Bring back the TV's own home screen**.
 
 **Does Foyer collect anything about me?**
-No. Foyer has no ads and no tracking, and no account. Weather, scores and "where to watch" come from public sources; updates come from this GitHub page. Foyer Drop (the phone companion) is optional and runs on a server you or a friend set up.
+No. Foyer has no ads and no tracking, and no account. Weather, scores and "where to watch" come from public sources; updates come from this GitHub page. Foyer Drop (the phone companion) is optional; your photos and notes go to foyerdrop.arcnorth.ca, run by the person who makes Foyer, or to your own server if you run one.
 
 **Is Foyer TV available in French?**
 Yes. Pick **Français** on the first setup screen, or go to **Settings → Appearance → Language**. Everything switches at once, and the clock goes to 24 hours.

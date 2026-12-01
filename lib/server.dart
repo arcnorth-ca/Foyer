@@ -482,6 +482,10 @@ class _NotesCardState extends State<NotesCard> {
 
 // ───────────────────────── settings screen ─────────────────────────
 
+/// Foyer TV's own Foyer Drop: anyone with a Foyer TV can make an account there with the code
+/// their TV shows. A box with no server set uses this one.
+const String kDefaultDrop = 'https://foyerdrop.arcnorth.ca';
+
 class ServerScreen extends StatefulWidget {
   const ServerScreen({super.key});
   @override
@@ -493,7 +497,7 @@ class _ServerScreenState extends State<ServerScreen> {
 
   Future<bool> _askAddress() async {
     final s = SettingsScope.read(context);
-    final v = await askText(context, 'Server address', s.serverUrl,
+    final v = await askText(context, 'Server address', s.serverUrl.isEmpty ? kDefaultDrop : s.serverUrl,
         hint: 'For example drop.example.com or 192.168.1.50:8080', maxLength: 200);
     if (v == null || v.trim().isEmpty) return false;
     if (v.trim() != s.serverUrl) {
@@ -508,7 +512,8 @@ class _ServerScreenState extends State<ServerScreen> {
 
   Future<void> _link() async {
     final s = SettingsScope.read(context);
-    if (s.serverUrl.trim().isEmpty && !await _askAddress()) return;
+    // no server set: Foyer TV's own, where anyone can make an account with this TV's code
+    if (s.serverUrl.trim().isEmpty) s.change(() => s.serverUrl = kDefaultDrop);
     if (!mounted) return;
     final account = await Navigator.of(context)
         .push(MaterialPageRoute<String>(builder: (_) => const LinkScreen()));
@@ -546,7 +551,7 @@ class _ServerScreenState extends State<ServerScreen> {
               onSelect: _link),
           const SizedBox(height: 20),
           PillButton(
-              label: s.serverUrl.isEmpty ? 'Set server address' : 'Server: ${s.serverUrl}',
+              label: 'Server: ${DropApi.clean(s.serverUrl.isEmpty ? kDefaultDrop : s.serverUrl).replaceFirst(RegExp(r'^https?://'), '')}',
               onSelect: _askAddress),
           if (linked) ...[
             const SizedBox(height: 20),
@@ -671,8 +676,8 @@ class _LinkScreenState extends State<LinkScreen> {
       subtitle: 'No typing on the TV. Use your phone.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _step('1', 'On your phone, open  $site'),
-        _step('2', 'Sign in (or create an account), then tap TVs'),
-        _step('3', 'Enter this code:'),
+        _step('2', 'New? Create an account with this code. Already have one? Sign in and tap TVs'),
+        _step('3', 'The code:'),
         const SizedBox(height: 18),
         if (_code.isNotEmpty)
           Glass(
