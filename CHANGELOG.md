@@ -3,6 +3,10 @@
 Newest first. Each update on the TV (Settings → Backup and updates → Updates) and each
 GitHub release shows the part of this list it brings.
 
+## 1.37.1
+**Changed**
+- The date and time now sit at the same height on every photo scene, the same as the Matterhorn's, so the time is always in the same place whichever scene is on. Scenery still tucks in front of the bottom of the digits on the scenes where it fits (the starry lake's mountains no longer do, so the time stays easy to read).
+
 ## 1.37.0
 **Changed**
 - **Foyer Drop (the phone companion) no longer needs an invite.** Link this TV now uses Foyer TV's own Foyer Drop, foyerdrop.arcnorth.ca, without asking for an address. On your phone, tap **Create an account** and type the code your TV shows: the account is made and the TV links itself, in one step.
