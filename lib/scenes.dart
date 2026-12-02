@@ -23,17 +23,17 @@ class PhotoScene {
 }
 
 const Map<String, PhotoScene> kPhotoScenes = {
-  // clocks sit high enough to read at a glance; the scenery only tucks under the bottom of the
-  // digits (the starry lake's and misty forest's cut-outs fade out above that line)
-  'meadow': PhotoScene('Misty meadow', 305, frontTop: 310),
+  // every clock sits at the same height as the Matterhorn's, so the time is in the same place
+  // whichever scene is on; the scenery only tucks under the bottom of the digits
+  'meadow': PhotoScene('Misty meadow', 150, frontTop: 310),
   'matterhorn': PhotoScene('Matterhorn', 150),
-  'volcano': PhotoScene('Volcano at dusk', 280, frontTop: 400),
-  'starlake': PhotoScene('Starry lake', 120, frontTop: 150),
-  'mistforest': PhotoScene('Misty forest', 120, frontTop: 130),
+  'volcano': PhotoScene('Volcano at dusk', 150, frontTop: 400),
+  'starlake': PhotoScene('Starry lake', 150), // its mountains would cover the time at this height
+  'mistforest': PhotoScene('Misty forest', 150, frontTop: 130),
   // photos by Christian Joudrey, John Fowler and Jonny Gios on Unsplash
-  'beach': PhotoScene('Palm beach', 310, frontTop: 280),
-  'badlands': PhotoScene('Starry badlands', 120, frontTop: 300),
-  'lakeland': PhotoScene('Mountain lake', 175, frontTop: 150),
+  'beach': PhotoScene('Palm beach', 150, frontTop: 280),
+  'badlands': PhotoScene('Starry badlands', 150, frontTop: 300),
+  'lakeland': PhotoScene('Mountain lake', 150, frontTop: 150),
 };
 
 /// The scenes that take turns: the photos.

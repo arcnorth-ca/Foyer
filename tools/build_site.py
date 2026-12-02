@@ -23,14 +23,14 @@ OUT = ROOT / "site"
 # the photo scenes: where the clock (top) and the cut-out strip (front) go, as in lib/scenes.dart,
 # and the hours of the day each one stands for on the page (Foyer's "follow the sun", roughly)
 SCENES = [
-    ("meadow", "Misty meadow", "Sunrise", 305, 310, 5, 8),
-    ("mistforest", "Misty forest", "Morning", 120, 130, 8, 11),
+    ("meadow", "Misty meadow", "Sunrise", 150, 310, 5, 8),
+    ("mistforest", "Misty forest", "Morning", 150, 130, 8, 11),
     ("matterhorn", "Matterhorn", "Midday", 150, None, 11, 13),
-    ("lakeland", "Mountain lake", "Afternoon", 175, 150, 13, 16),
-    ("beach", "Palm beach", "Golden hour", 310, 280, 16, 18),
-    ("volcano", "Volcano at dusk", "Dusk", 280, 400, 18, 20),
-    ("starlake", "Starry lake", "Night", 120, 150, 20, 24),
-    ("badlands", "Starry badlands", "Late night", 120, 300, 0, 5),
+    ("lakeland", "Mountain lake", "Afternoon", 150, 150, 13, 16),
+    ("beach", "Palm beach", "Golden hour", 150, 280, 16, 18),
+    ("volcano", "Volcano at dusk", "Dusk", 150, 400, 18, 20),
+    ("starlake", "Starry lake", "Night", 150, None, 20, 24),
+    ("badlands", "Starry badlands", "Late night", 150, 300, 0, 5),
 ]
 
 SHOTS = ["home", "search", "alert", "sleep", "settings", "companion"]
