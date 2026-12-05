@@ -3,6 +3,11 @@
 Newest first. Each update on the TV (Settings → Backup and updates → Updates) and each
 GitHub release shows the part of this list it brings.
 
+## 1.37.2
+**Changed**
+- **The time is easier to read on every photo scene**, with the photos and clock from Foyer Home 1.4: the five bright photos (meadow, Matterhorn, misty forest, beach, mountain lake) have their skies toned down behind the clock, the digits are nearly solid white with a soft shadow around them, and the date is a little bigger and bolder.
+- The misty forest's trees now go behind the clock instead of in front of it.
+
 ## 1.37.1
 **Changed**
 - The date and time now sit at the same height on every photo scene, the same as the Matterhorn's, so the time is always in the same place whichever scene is on. Scenery still tucks in front of the bottom of the digits on the scenes where it fits (the starry lake's mountains no longer do, so the time stays easy to read).

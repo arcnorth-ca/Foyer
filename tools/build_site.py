@@ -24,7 +24,7 @@ OUT = ROOT / "site"
 # and the hours of the day each one stands for on the page (Foyer's "follow the sun", roughly)
 SCENES = [
     ("meadow", "Misty meadow", "Sunrise", 150, 310, 5, 8),
-    ("mistforest", "Misty forest", "Morning", 150, 130, 8, 11),
+    ("mistforest", "Misty forest", "Morning", 150, None, 8, 11),
     ("matterhorn", "Matterhorn", "Midday", 150, None, 11, 13),
     ("lakeland", "Mountain lake", "Afternoon", 150, 150, 13, 16),
     ("beach", "Palm beach", "Golden hour", 150, 280, 16, 18),

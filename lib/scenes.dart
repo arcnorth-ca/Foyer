@@ -24,12 +24,14 @@ class PhotoScene {
 
 const Map<String, PhotoScene> kPhotoScenes = {
   // every clock sits at the same height as the Matterhorn's, so the time is in the same place
-  // whichever scene is on; the scenery only tucks under the bottom of the digits
+  // whichever scene is on; the scenery only tucks under the bottom of the digits. The bright photos
+  // (meadow, Matterhorn, misty forest, beach, lake) have their skies toned down behind the clock,
+  // from Foyer Home 1.4 (its tools/grade_scenes.py), so white digits read on them.
   'meadow': PhotoScene('Misty meadow', 150, frontTop: 310),
   'matterhorn': PhotoScene('Matterhorn', 150),
   'volcano': PhotoScene('Volcano at dusk', 150, frontTop: 400),
   'starlake': PhotoScene('Starry lake', 150), // its mountains would cover the time at this height
-  'mistforest': PhotoScene('Misty forest', 150, frontTop: 130),
+  'mistforest': PhotoScene('Misty forest', 150), // the trees go behind the clock
   // photos by Christian Joudrey, John Fowler and Jonny Gios on Unsplash
   'beach': PhotoScene('Palm beach', 150, frontTop: 280),
   'badlands': PhotoScene('Starry badlands', 150, frontTop: 300),
@@ -491,11 +493,11 @@ class _PhotoClockState extends State<_PhotoClock> {
         child: Text(date,
             textAlign: TextAlign.center,
             style: const TextStyle(
-                fontSize: 44,
+                fontSize: 50,
                 height: 1.0,
-                fontWeight: FontWeight.w500,
-                color: Color(0xEBFFFFFF),
-                shadows: [Shadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, 2))])),
+                fontWeight: FontWeight.w600,
+                color: Color(0xF5FFFFFF),
+                shadows: [Shadow(color: Color(0x6E000000), blurRadius: 16, offset: Offset(0, 2))])),
       ),
       Positioned(
         left: 0,
@@ -503,12 +505,17 @@ class _PhotoClockState extends State<_PhotoClock> {
         top: top + 6,
         child: Text(time,
             textAlign: TextAlign.center,
+            // nearly solid white, with a tight shadow for the edges and a wide soft one that
+            // darkens the scenery just around the digits (iOS's legibility shadow), as Foyer Home 1.4
             style: const TextStyle(
                 fontSize: 400,
                 height: 1.0,
                 fontWeight: FontWeight.w700,
-                color: Color(0xD7FFFFFF),
-                shadows: [Shadow(color: Color(0x46000000), blurRadius: 20, offset: Offset(0, 4))])),
+                color: Color(0xF5FFFFFF),
+                shadows: [
+                  Shadow(color: Color(0x3C000000), blurRadius: 6, offset: Offset(0, 2)),
+                  Shadow(color: Color(0x50000000), blurRadius: 48, offset: Offset(0, 8)),
+                ])),
       ),
     ]);
   }
